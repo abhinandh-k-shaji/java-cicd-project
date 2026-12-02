@@ -29,7 +29,7 @@
         <repository>
             <id>github</id>
             <name>GitHub Packages</name>
-            <url>https://maven.pkg.github.com/YOUR_GITHUB_USERNAME/java-cicd-project</url>
+            <url>https://maven.pkg.github.com/abhinandh-k-shaji/java-cicd-project</url>
         </repository>
     </distributionManagement>
 
