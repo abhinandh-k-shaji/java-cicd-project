@@ -1,0 +1,45 @@
+name: 01 Java Build and Unit Tests
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Verify Maven structure and required files
+        run: |
+          if [ ! -f "pom.xml" ] || [ ! -f "src/main/java/com/example/App.java" ] || [ ! -f "src/test/java/com/example/AppTest.java" ]; then
+            echo "Error: Required Maven files or directory structure missing!"
+            exit 1
+          fi
+          echo "Maven directory structure verified."
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Compile application
+        run: mvn clean compile
+
+      - name: Execute JUnit tests
+        run: mvn test
+
+      - name: Package application
+        run: mvn package -DskipTests
+
+      - name: Upload JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: java-app-jar
+          path: target/java-cicd-app-1.0.0.jar
