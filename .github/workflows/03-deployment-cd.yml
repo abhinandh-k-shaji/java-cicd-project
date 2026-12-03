@@ -17,7 +17,6 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-
       # 1. Checkout the exact commit that passed SonarQube
       - name: Checkout exact commit
         uses: actions/checkout@v4
@@ -51,9 +50,11 @@ jobs:
           test -f ./downloaded-jar/java-cicd-app-1.0.0.jar
           echo "JAR downloaded successfully!"
 
-      # 5. Publish Maven package to GitHub Packages
+      # 5. Publish Maven package to GitHub Packages (with unique run number version)
       - name: Publish Maven Package to GitHub Packages
-        run: mvn --batch-mode deploy -DskipTests
+        run: |
+          mvn --batch-mode versions:set -DnewVersion=1.0.${{ github.run_number }} -DgenerateBackupPoms=false
+          mvn --batch-mode deploy -DskipTests
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
