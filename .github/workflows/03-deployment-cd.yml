@@ -18,13 +18,13 @@ jobs:
 
     steps:
 
-      # 1. Checkout exact commit
+      # 1. Checkout the exact commit that passed SonarQube
       - name: Checkout exact commit
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
-      # 2. Configure Java and Maven authentication
+      # 2. Configure Java 17 and Maven authentication
       - name: Set up Java 17 and Maven Registry Auth
         uses: actions/setup-java@v4
         with:
@@ -33,9 +33,6 @@ jobs:
           server-id: github
           server-username: GITHUB_ACTOR
           server-password: GITHUB_TOKEN
-        env:
-          GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # 3. Download JAR from Pipeline 2
       - name: Download JAR from Pipeline 2
@@ -52,13 +49,14 @@ jobs:
           echo "Checking downloaded JAR..."
           ls -lh ./downloaded-jar
           test -f ./downloaded-jar/java-cicd-app-1.0.0.jar
+          echo "JAR downloaded successfully!"
 
-      # 5. Publish Maven package
+      # 5. Publish Maven package to GitHub Packages
       - name: Publish Maven Package to GitHub Packages
-       run: mvn --batch-mode deploy -DskipTests
-       env:
-        GITHUB_ACTOR: ${{ github.actor }}
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: mvn --batch-mode deploy -DskipTests
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # 6. Copy JAR to AWS EC2
       - name: Deploy JAR to AWS EC2
@@ -69,8 +67,9 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           source: "downloaded-jar/java-cicd-app-1.0.0.jar"
           target: "/tmp"
+          strip_components: 1
 
-      # 7. Restart Java application
+      # 7. Restart Java application on EC2
       - name: Restart systemd service and verify deployment
         uses: appleboy/ssh-action@v1.0.3
         with:
@@ -84,9 +83,9 @@ jobs:
             sudo systemctl stop java-app || true
 
             echo "Copying new JAR..."
-            sudo cp /tmp/downloaded-jar/java-cicd-app-1.0.0.jar /opt/java-app/app.jar
+            sudo cp /tmp/java-cicd-app-1.0.0.jar /opt/java-app/app.jar
 
-            sudo chown ubuntu:ubuntu /opt/java-app/app.jar
+            sudo chown "$USER":"$USER" /opt/java-app/app.jar
 
             echo "Starting Java application..."
             sudo systemctl start java-app
@@ -99,4 +98,5 @@ jobs:
             echo "Checking application health..."
             curl -f http://localhost:8080
 
+            echo ""
             echo "Deployment successful!"
