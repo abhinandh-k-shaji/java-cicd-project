@@ -55,7 +55,10 @@ jobs:
 
       # 5. Publish Maven package
       - name: Publish Maven Package to GitHub Packages
-        run: mvn --batch-mode deploy -DskipTests
+       run: mvn --batch-mode deploy -DskipTests
+       env:
+        GITHUB_ACTOR: ${{ github.actor }}
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # 6. Copy JAR to AWS EC2
       - name: Deploy JAR to AWS EC2
