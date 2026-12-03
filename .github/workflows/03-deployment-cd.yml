@@ -1,0 +1,69 @@
+name: 03 Publish and Deploy
+
+on:
+  workflow_run:
+    workflows: ["02 SonarQube Analysis"]
+    types:
+      - completed
+
+permissions:
+  contents: read
+  packages: write
+  actions: read
+
+jobs:
+  publish-and-deploy:
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Set up Java 17 and Maven Registry Auth
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          server-id: github
+          server-username: ${{ github.actor }}
+          server-password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download JAR from Pipeline 2
+        uses: actions/download-artifact@v4
+        with:
+          name: java-app-jar
+          path: ./downloaded-jar
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Publish Maven Package to GitHub Packages
+        run: mvn deploy -DskipTests
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Deploy JAR to AWS EC2 and Restart Service
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          source: "downloaded-jar/java-cicd-app-1.0.0.jar"
+          target: "/tmp"
+
+      - name: Restart systemd service and verify deployment
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            sudo systemctl stop java-app || true
+            sudo cp /tmp/downloaded-jar/java-cicd-app-1.0.0.jar /opt/java-app/app.jar
+            sudo chown ubuntu:ubuntu /opt/java-app/app.jar
+            sudo systemctl start java-app
+            sleep 5
+            sudo systemctl is-active --quiet java-app
+            curl -f http://localhost:8080
